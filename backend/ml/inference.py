@@ -31,10 +31,10 @@ def _load_recent_news(symbol: str, window_days: int, ref_date: str | None = None
     conn = get_conn()
     if ref_date is None:
         row = conn.execute(
-            "SELECT MAX(trade_date) FROM news_aligned WHERE symbol = ?", (symbol,)
+            "SELECT MAX(trade_date) AS max_date FROM news_aligned WHERE symbol = ?", (symbol,)
         ).fetchone()
-        if row and row[0]:
-            ref_date = row[0]
+        if row and row["max_date"]:
+            ref_date = row["max_date"]
         else:
             ref_date = datetime.now().strftime("%Y-%m-%d")
     ref_dt = datetime.strptime(ref_date, "%Y-%m-%d") if isinstance(ref_date, str) else ref_date

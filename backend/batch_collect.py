@@ -94,10 +94,16 @@ def collect_results(batch_id: str) -> dict:
                 sentiment = {"+": "positive", "-": "negative"}.get(raw_s, "neutral")
 
                 conn.execute(
-                    """INSERT OR REPLACE INTO layer1_results
+                    """INSERT INTO layer1_results
                        (news_id, symbol, relevance, key_discussion, sentiment,
                         reason_growth, reason_decrease)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT (news_id, symbol) DO UPDATE SET
+                         relevance = EXCLUDED.relevance,
+                         key_discussion = EXCLUDED.key_discussion,
+                         sentiment = EXCLUDED.sentiment,
+                         reason_growth = EXCLUDED.reason_growth,
+                         reason_decrease = EXCLUDED.reason_decrease""",
                     (
                         article_ids[idx],
                         symbol,
@@ -119,7 +125,7 @@ def collect_results(batch_id: str) -> dict:
             stats["errors"] += len(article_ids)
 
     conn.execute(
-        "UPDATE batch_jobs SET status = 'collected', completed = ?, finished_at = datetime('now') WHERE batch_id = ?",
+        "UPDATE batch_jobs SET status = 'collected', completed = ?, finished_at = current_timestamp WHERE batch_id = ?",
         (stats["processed"], batch_id),
     )
     conn.commit()

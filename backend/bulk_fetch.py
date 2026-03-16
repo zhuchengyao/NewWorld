@@ -69,9 +69,10 @@ def fetch_and_store_ohlc(symbol: str) -> int:
     conn = get_conn()
     for row in rows:
         conn.execute(
-            """INSERT OR IGNORE INTO ohlc
+            """INSERT INTO ohlc
                (symbol, date, open, high, low, close, volume, vwap, transactions)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO NOTHING""",
             (symbol, row["date"], row["open"], row["high"], row["low"],
              row["close"], row["volume"], row["vwap"], row["transactions"]),
         )
@@ -147,10 +148,11 @@ def fetch_and_store_news(symbol: str) -> int:
             continue
         tickers = art.get("tickers") or []
         conn.execute(
-            """INSERT OR IGNORE INTO news_raw
+            """INSERT INTO news_raw
                (id, title, description, publisher, author,
                 published_utc, article_url, amp_url, tickers_json, insights_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO NOTHING""",
             (news_id, art.get("title"), art.get("description"),
              art.get("publisher"), art.get("author"), art.get("published_utc"),
              art.get("article_url"), art.get("amp_url"),
@@ -159,7 +161,7 @@ def fetch_and_store_news(symbol: str) -> int:
         )
         for tk in tickers:
             conn.execute(
-                "INSERT OR IGNORE INTO news_ticker (news_id, symbol) VALUES (?, ?)",
+                "INSERT INTO news_ticker (news_id, symbol) VALUES (?, ?) ON CONFLICT DO NOTHING",
                 (news_id, tk),
             )
 

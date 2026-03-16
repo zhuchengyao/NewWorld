@@ -76,7 +76,7 @@ def run_layer0(symbol: str) -> dict:
             row["title"], row["description"], row["tickers_json"], symbol
         )
         conn.execute(
-            "INSERT OR IGNORE INTO layer0_results (news_id, symbol, passed, reason) VALUES (?, ?, ?, ?)",
+            "INSERT INTO layer0_results (news_id, symbol, passed, reason) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (row["id"], symbol, 1 if passed else 0, reason),
         )
         if passed:

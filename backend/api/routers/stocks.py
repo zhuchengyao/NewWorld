@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 logger = logging.getLogger(__name__)
 
 from backend.database import get_conn
-from backend.polygon.client import fetch_ohlc, fetch_news, search_tickers
+from backend.market_router import fetch_ohlc, fetch_news, search_tickers, get_stock_info
 
 router = APIRouter()
 
@@ -87,10 +87,17 @@ def get_ohlc(
 def add_ticker(req: AddTickerRequest, background_tasks: BackgroundTasks):
     """Add a new ticker and trigger background data fetch."""
     symbol = req.symbol.upper()
+
+    # Resolve proper name for CN stocks upfront; fallback to user-supplied or symbol
+    name = req.name or symbol
+    info = get_stock_info(symbol)
+    if info and info.get("name"):
+        name = info["name"]
+
     conn = get_conn()
     conn.execute(
-        "INSERT OR IGNORE INTO tickers (symbol, name) VALUES (?, ?)",
-        (symbol, req.name or symbol),
+        "INSERT INTO tickers (symbol, name) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        (symbol, name),
     )
     conn.commit()
     conn.close()
@@ -111,9 +118,10 @@ def _fetch_ticker_data(symbol: str):
         conn = get_conn()
         for row in ohlc_rows:
             conn.execute(
-                """INSERT OR IGNORE INTO ohlc
+                """INSERT INTO ohlc
                    (symbol, date, open, high, low, close, volume, vwap, transactions)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
                 (
                     symbol,
                     row["date"],
@@ -142,10 +150,11 @@ def _fetch_ticker_data(symbol: str):
                 continue
             tickers = art.get("tickers") or []
             conn.execute(
-                """INSERT OR IGNORE INTO news_raw
+                """INSERT INTO news_raw
                    (id, title, description, publisher, author,
                     published_utc, article_url, amp_url, tickers_json, insights_json)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
                 (
                     news_id,
                     art.get("title"),
@@ -161,7 +170,7 @@ def _fetch_ticker_data(symbol: str):
             )
             for tk in tickers:
                 conn.execute(
-                    "INSERT OR IGNORE INTO news_ticker (news_id, symbol) VALUES (?, ?)",
+                    "INSERT INTO news_ticker (news_id, symbol) VALUES (?, ?) ON CONFLICT DO NOTHING",
                     (news_id, tk),
                 )
 

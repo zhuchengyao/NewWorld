@@ -174,10 +174,16 @@ def process_batch_group(
             sentiment = {"+": "positive", "-": "negative"}.get(raw_s, "neutral")
 
             conn.execute(
-                """INSERT OR REPLACE INTO layer1_results
+                """INSERT INTO layer1_results
                    (news_id, symbol, relevance, key_discussion, sentiment,
                     reason_growth, reason_decrease)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (news_id, symbol) DO UPDATE SET
+                     relevance = EXCLUDED.relevance,
+                     key_discussion = EXCLUDED.key_discussion,
+                     sentiment = EXCLUDED.sentiment,
+                     reason_growth = EXCLUDED.reason_growth,
+                     reason_decrease = EXCLUDED.reason_decrease""",
                 (
                     art["id"],
                     symbol,
@@ -261,7 +267,7 @@ def submit_batch_api(symbol: str, articles: List[Dict[str, Any]]) -> str:
     conn = get_conn()
     conn.execute(
         """INSERT INTO batch_jobs (batch_id, symbol, status, total, created_at)
-           VALUES (?, ?, ?, ?, datetime('now'))""",
+           VALUES (?, ?, ?, ?, current_timestamp)""",
         (batch.id, symbol, batch.processing_status, len(articles)),
     )
     conn.commit()
@@ -340,10 +346,16 @@ def collect_batch_results(batch_id: str) -> Dict[str, int]:
                 sentiment = {"+": "positive", "-": "negative"}.get(raw_s, "neutral")
 
                 conn.execute(
-                    """INSERT OR REPLACE INTO layer1_results
+                    """INSERT INTO layer1_results
                        (news_id, symbol, relevance, key_discussion, sentiment,
                         reason_growth, reason_decrease)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT (news_id, symbol) DO UPDATE SET
+                         relevance = EXCLUDED.relevance,
+                         key_discussion = EXCLUDED.key_discussion,
+                         sentiment = EXCLUDED.sentiment,
+                         reason_growth = EXCLUDED.reason_growth,
+                         reason_decrease = EXCLUDED.reason_decrease""",
                     (
                         article_ids[idx],
                         symbol,
@@ -364,7 +376,7 @@ def collect_batch_results(batch_id: str) -> Dict[str, int]:
             stats["errors"] += len(article_ids)
 
     conn.execute(
-        "UPDATE batch_jobs SET status = 'collected', finished_at = datetime('now') WHERE batch_id = ?",
+        "UPDATE batch_jobs SET status = 'collected', finished_at = current_timestamp WHERE batch_id = ?",
         (batch_id,),
     )
     conn.commit()

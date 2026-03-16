@@ -66,9 +66,10 @@ def align_news_for_symbol(symbol: str) -> dict:
                 returns[f"ret_t{h}"] = None
 
         conn.execute(
-            """INSERT OR IGNORE INTO news_aligned
+            """INSERT INTO news_aligned
                (news_id, symbol, trade_date, published_utc, ret_t0, ret_t1, ret_t3, ret_t5, ret_t10)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO NOTHING""",
             (
                 row["id"],
                 symbol,

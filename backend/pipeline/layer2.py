@@ -80,9 +80,14 @@ Respond with JSON only."""
     # Cache result
     conn = get_conn()
     conn.execute(
-        """INSERT OR REPLACE INTO layer2_results
+        """INSERT INTO layer2_results
            (news_id, symbol, discussion, growth_reasons, decrease_reasons, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (news_id, symbol) DO UPDATE SET
+             discussion = EXCLUDED.discussion,
+             growth_reasons = EXCLUDED.growth_reasons,
+             decrease_reasons = EXCLUDED.decrease_reasons,
+             created_at = EXCLUDED.created_at""",
         (
             news_id,
             symbol,

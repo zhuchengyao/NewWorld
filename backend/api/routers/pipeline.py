@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 logger = logging.getLogger(__name__)
 
 from backend.database import get_conn
-from backend.polygon.client import fetch_ohlc, fetch_news
+from backend.market_router import fetch_ohlc, fetch_news
 from backend.pipeline.layer0 import run_layer0
 from backend.pipeline.layer1 import get_pending_articles, run_layer1, check_batch_status, collect_batch_results
 from backend.pipeline.alignment import align_news_for_symbol
@@ -49,9 +49,10 @@ def _do_fetch(symbol: str, start: str, end: str):
         conn = get_conn()
         for row in ohlc_rows:
             conn.execute(
-                """INSERT OR IGNORE INTO ohlc
+                """INSERT INTO ohlc
                    (symbol, date, open, high, low, close, volume, vwap, transactions)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
                 (symbol, row["date"], row["open"], row["high"], row["low"],
                  row["close"], row["volume"], row["vwap"], row["transactions"]),
             )
@@ -69,10 +70,11 @@ def _do_fetch(symbol: str, start: str, end: str):
                 continue
             tickers = art.get("tickers") or []
             conn.execute(
-                """INSERT OR IGNORE INTO news_raw
+                """INSERT INTO news_raw
                    (id, title, description, publisher, author,
                     published_utc, article_url, amp_url, tickers_json, insights_json)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
                 (news_id, art.get("title"), art.get("description"),
                  art.get("publisher"), art.get("author"), art.get("published_utc"),
                  art.get("article_url"), art.get("amp_url"),
@@ -81,7 +83,7 @@ def _do_fetch(symbol: str, start: str, end: str):
             )
             for tk in tickers:
                 conn.execute(
-                    "INSERT OR IGNORE INTO news_ticker (news_id, symbol) VALUES (?, ?)",
+                    "INSERT INTO news_ticker (news_id, symbol) VALUES (?, ?) ON CONFLICT DO NOTHING",
                     (news_id, tk),
                 )
 

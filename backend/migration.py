@@ -42,7 +42,7 @@ def migrate_tickers(conn):
     print("Migrating tickers...")
     for symbol, name in TICKER_NAMES.items():
         conn.execute(
-            "INSERT OR IGNORE INTO tickers (symbol, name) VALUES (?, ?)",
+            "INSERT INTO tickers (symbol, name) VALUES (?, ?) ON CONFLICT DO NOTHING",
             (symbol, name),
         )
     conn.commit()
@@ -65,9 +65,10 @@ def migrate_ohlc(conn):
                 if not date:
                     continue
                 conn.execute(
-                    """INSERT OR IGNORE INTO ohlc
+                    """INSERT INTO ohlc
                        (symbol, date, open, high, low, close, volume, vwap, transactions)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT DO NOTHING""",
                     (
                         symbol,
                         date,
@@ -107,10 +108,11 @@ def migrate_news(conn):
                     continue
                 tickers = art.get("tickers") or []
                 conn.execute(
-                    """INSERT OR IGNORE INTO news_raw
+                    """INSERT INTO news_raw
                        (id, title, description, publisher, author,
                         published_utc, article_url, amp_url, tickers_json, insights_json)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT DO NOTHING""",
                     (
                         news_id,
                         art.get("title"),
@@ -127,7 +129,7 @@ def migrate_news(conn):
                 # Junction table for each ticker mentioned
                 for tk in tickers:
                     conn.execute(
-                        "INSERT OR IGNORE INTO news_ticker (news_id, symbol) VALUES (?, ?)",
+                        "INSERT INTO news_ticker (news_id, symbol) VALUES (?, ?) ON CONFLICT DO NOTHING",
                         (news_id, tk),
                     )
                 count += 1
@@ -156,10 +158,11 @@ def migrate_parsed_output(conn):
         # These were all parsed for BABA originally
         symbol = "BABA"
         conn.execute(
-            """INSERT OR IGNORE INTO layer1_results
+            """INSERT INTO layer1_results
                (news_id, symbol, relevance, key_discussion, chinese_summary,
                 discussion, reason_growth, reason_decrease)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO NOTHING""",
             (
                 news_id,
                 symbol,

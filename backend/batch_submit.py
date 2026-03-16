@@ -86,18 +86,26 @@ def submit_batch(requests_list: list, mapping: dict) -> str:
     conn = get_conn()
     total_articles = sum(len(v[1]) for v in mapping.values())
     conn.execute(
-        """INSERT OR REPLACE INTO batch_jobs
+        """INSERT INTO batch_jobs
            (batch_id, symbol, status, total, created_at)
-           VALUES (?, ?, ?, ?, datetime('now'))""",
+           VALUES (?, ?, ?, ?, current_timestamp)
+           ON CONFLICT (batch_id) DO UPDATE SET
+             symbol = EXCLUDED.symbol,
+             status = EXCLUDED.status,
+             total = EXCLUDED.total,
+             created_at = EXCLUDED.created_at""",
         (batch_id, "multi", batch.processing_status, total_articles),
     )
 
     # Save request mapping
     for custom_id, (symbol, article_ids) in mapping.items():
         conn.execute(
-            """INSERT OR REPLACE INTO batch_request_map
+            """INSERT INTO batch_request_map
                (batch_id, custom_id, symbol, article_ids)
-               VALUES (?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT (batch_id, custom_id) DO UPDATE SET
+                 symbol = EXCLUDED.symbol,
+                 article_ids = EXCLUDED.article_ids""",
             (batch_id, custom_id, symbol, json.dumps(article_ids)),
         )
 
